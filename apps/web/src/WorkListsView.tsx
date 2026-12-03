@@ -4,6 +4,7 @@ import { api, apiResourceUrl, apiWithMeta, ApiError, uploadWithProgress } from '
 import type { CurrentUser, WorkListItemStatus, WorkListOccurrence } from './types';
 import { userCan } from './permissions';
 import type { Locale } from './i18n';
+import { ModalLayer } from './ModalLayer';
 
 const closedStatuses = new Set(['OVERDUE', 'MISSED', 'SUBMITTED', 'SUBMITTED_LATE']);
 
@@ -304,9 +305,8 @@ function WorkListDetail({ occurrence, manager, locale, onClose, onChanged, onUna
   const requiredComplete = current.items?.filter((item) => item.required && item.status !== null).length ?? 0;
   const requiredCount = current.items?.filter((item) => item.required).length ?? 0;
 
-  return <div className="drawer-backdrop">
-    <section className="drawer work-list-detail">
-      <header className="drawer-header"><div><span>{copy.labels[current.recurrence]} · {copy.labels[current.status]}</span><h2>{current.template_snapshot.title}</h2><p><MapPin /> {current.location_snapshot.name}</p></div><button className="icon-button" onClick={onClose} aria-label={copy.close}><X /></button></header>
+  return <ModalLayer backdropClassName="drawer-backdrop" surfaceClassName="drawer work-list-detail" labelledBy="work-list-detail-title" closeOnBackdrop={false} onClose={onClose}>
+    {(requestClose) => <><header className="drawer-header"><div><span>{copy.labels[current.recurrence]} · {copy.labels[current.status]}</span><h2 id="work-list-detail-title">{current.template_snapshot.title}</h2><p><MapPin /> {current.location_snapshot.name}</p></div><button className="icon-button" onClick={requestClose} aria-label={copy.close}><X /></button></header>
       <div className="drawer-content work-list-detail-content">
         {current.template_snapshot.instructions && <p className="description">{current.template_snapshot.instructions}</p>}
         {error && <p className="form-error">{error}</p>}
@@ -316,8 +316,8 @@ function WorkListDetail({ occurrence, manager, locale, onClose, onChanged, onUna
       </div>
       {completionRequest && <ItemCompletionDialog occurrence={current} itemId={completionRequest.itemId} itemTitle={completionRequest.itemTitle} locale={locale} onCancel={() => setCompletionRequest(null)} onConflict={async (caught) => { setCompletionRequest(null); const available = await refresh(); if (available) setError(completionConflictMessage(caught, locale)); }} onComplete={async () => { setCompletionRequest(null); const refreshed = await refresh(); if (!refreshed) setError(copy.completedRefreshFailed); }} />}
       {reasonRequest && <IssueNoteDialog itemTitle={reasonRequest.itemTitle} locale={locale} title={reasonRequest.status === 'ISSUE_FOUND' ? copy.reportIssue : copy.notApplicable} description={reasonRequest.status === 'ISSUE_FOUND' ? copy.issueDescription : copy.naDescription} submitLabel={reasonRequest.status === 'ISSUE_FOUND' ? copy.reportIssueAction : copy.saveReason} initialNote={reasonRequest.initialNote} onCancel={() => setReasonRequest(null)} onSubmit={async (note) => { const request = reasonRequest; setReasonRequest(null); await updateItem(request.itemId, request.status, note); }} />}
-    </section>
-  </div>;
+    </>}
+  </ModalLayer>;
 }
 
 function ItemCompletionDialog({ occurrence, itemId, itemTitle, locale, onCancel, onComplete, onConflict }: { occurrence: WorkListOccurrence; itemId: string; itemTitle: string; locale: Locale; onCancel: () => void; onComplete: () => Promise<void> | void; onConflict: (error: ApiError) => Promise<void> | void }) {
@@ -355,7 +355,7 @@ function ItemCompletionDialog({ occurrence, itemId, itemTitle, locale, onCancel,
   };
 
   return <div ref={backdrop} className="work-list-dialog-backdrop" onMouseDown={() => { if (!submitting) onCancel(); }}>
-    <section ref={dialog} tabIndex={-1} className="work-list-dialog item-completion-dialog" role="dialog" aria-modal="true" aria-labelledby="work-list-completion-title" onMouseDown={(event) => event.stopPropagation()}>
+    <section ref={dialog} tabIndex={-1} className="work-list-dialog item-completion-dialog" role="dialog" aria-modal="true" aria-labelledby="work-list-completion-title" data-modal-focus-managed="true" onMouseDown={(event) => event.stopPropagation()}>
       <header><span className="work-list-dialog-icon completion"><CheckCircle2 /></span><div><span>{copy.completionEyebrow}</span><h3 id="work-list-completion-title">{copy.completeItem}</h3></div><button className="icon-button" onClick={onCancel} disabled={submitting} aria-label={copy.close}><X /></button></header>
       <div className="work-list-dialog-content"><div className="work-list-dialog-item"><small>{copy.checklistItem}</small><strong>{itemTitle}</strong></div><p>{copy.independent}</p>{error && <p className="form-error" role="alert">{error}</p>}<button ref={photoPicker} type="button" className="work-list-item-photo-picker" onClick={() => fileInput.current?.click()} disabled={submitting}><Camera /><span><strong>{file ? file.name : copy.addPhoto}</strong><small>{file ? copy.selectAnother : copy.photoRequired}</small></span></button><input ref={fileInput} className="sr-only" tabIndex={-1} type="file" accept="image/*" capture="environment" onChange={(event) => { setFile(event.target.files?.[0] ?? null); setProgress(0); }} />{submitting && progress > 0 && <span className="upload-progress"><span style={{ width: `${progress}%` }} /></span>}<label className="form-field"><span>{copy.completionNoteLabel} <small>{copy.optionalLower}</small></span><textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder={copy.completionPlaceholder} /></label></div>
       <footer><button className="secondary-button" onClick={onCancel} disabled={submitting}>{copy.cancel}</button><button className="primary-button" onClick={() => void submit()} disabled={!file || submitting}><Check /> {submitting ? copy.completing : copy.completeItem}</button></footer>
@@ -383,7 +383,7 @@ function IssueNoteDialog({ itemTitle, locale, title, description, submitLabel, i
   };
 
   return <div ref={backdrop} className="work-list-dialog-backdrop" onMouseDown={() => { if (!submitting) onCancel(); }}>
-    <section ref={dialog} tabIndex={-1} className="work-list-dialog" role="dialog" aria-modal="true" aria-labelledby="work-list-issue-title" onMouseDown={(event) => event.stopPropagation()}>
+    <section ref={dialog} tabIndex={-1} className="work-list-dialog" role="dialog" aria-modal="true" aria-labelledby="work-list-issue-title" data-modal-focus-managed="true" onMouseDown={(event) => event.stopPropagation()}>
       <header><span className="work-list-dialog-icon"><AlertTriangle /></span><div><span>{copy.updateEyebrow}</span><h3 id="work-list-issue-title">{dialogTitle}</h3></div><button className="icon-button" onClick={onCancel} disabled={submitting} aria-label={copy.close}><X /></button></header>
       <div className="work-list-dialog-content"><div className="work-list-dialog-item"><small>{copy.checklistItem}</small><strong>{itemTitle}</strong></div><p>{dialogDescription}</p><label className="form-field"><span>{copy.description}</span><textarea ref={noteInput} rows={4} value={note} onChange={(event) => setNote(event.target.value)} placeholder={copy.issuePlaceholder} /><small>{copy.minimum}</small></label></div>
       <footer><button className="secondary-button" onClick={onCancel} disabled={submitting}>{copy.cancel}</button><button className="primary-button issue-submit-button" onClick={() => void submit()} disabled={!valid || submitting}><AlertTriangle /> {submitting ? copy.saving : dialogSubmitLabel}</button></footer>

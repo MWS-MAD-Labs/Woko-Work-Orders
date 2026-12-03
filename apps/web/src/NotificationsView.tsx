@@ -28,6 +28,7 @@ import { format, formatDistanceToNow } from 'date-fns';
 import { enUS, id as idLocale } from 'date-fns/locale';
 import { api } from './api';
 import { storedLocale, type Locale } from './i18n';
+import { ModalLayer } from './ModalLayer';
 
 export interface NotificationItem {
   id: string;
@@ -341,8 +342,8 @@ export function NotificationsView({ locale = storedLocale(), onClose, onChanged,
     window.history.replaceState({}, '', url);
     setDigestId(null);
   };
-  return <div className="sheet-backdrop"><section className="sheet notifications-sheet">
-    <header className="sheet-header"><div><span>{isId ? 'Pembaruan dan pengingat' : 'Updates and reminders'}</span><h2>{digestId ? (isId ? 'Rincian ringkasan' : 'Digest details') : (isId ? 'Notifikasi' : 'Notifications')}</h2></div><button className="icon-button" onClick={onClose} aria-label={isId ? 'Tutup notifikasi' : 'Close notifications'}><X /></button></header>
+  return <ModalLayer backdropClassName="sheet-backdrop" surfaceClassName="sheet notifications-sheet" labelledBy="notifications-title" closeOnBackdrop={false} onClose={onClose}>
+    {(requestClose) => <><header className="sheet-header"><div><span>{isId ? 'Pembaruan dan pengingat' : 'Updates and reminders'}</span><h2 id="notifications-title">{digestId ? (isId ? 'Rincian ringkasan' : 'Digest details') : (isId ? 'Notifikasi' : 'Notifications')}</h2></div><button className="icon-button" onClick={requestClose} aria-label={isId ? 'Tutup notifikasi' : 'Close notifications'}><X /></button></header>
     <div className="sheet-content">
       {digestId ? <DigestDetailView id={digestId} locale={locale} onBack={closeDigest} /> : <>
         <div className="notification-toolbar"><div><strong>{unreadCount ? (isId ? `${unreadCount} belum dibaca` : `${unreadCount} unread`) : (isId ? 'Semua sudah dibaca' : 'You’re all caught up')}</strong><p className="muted">{isId ? 'Pembaruan ringkas beserta status pengiriman dan tindakan.' : 'Compact updates with delivery and action status.'}</p></div><button className="secondary-button" onClick={() => void readAll()} disabled={!unreadCount}><CheckCheck /> {isId ? 'Tandai semua sudah dibaca' : 'Mark all read'}</button></div>
@@ -363,6 +364,6 @@ export function NotificationsView({ locale = storedLocale(), onClose, onChanged,
         })}</div>
         {!items.length && !error && <p className="empty-approval">{isId ? 'Belum ada notifikasi.' : 'No notifications yet.'}</p>}
       </>}
-    </div>
-  </section></div>;
+    </div></>}
+  </ModalLayer>;
 }

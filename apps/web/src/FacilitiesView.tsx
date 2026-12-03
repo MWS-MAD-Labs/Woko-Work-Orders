@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AlertTriangle, Check, ClipboardCheck, PackagePlus, Plus, RotateCcw, Wrench, X } from 'lucide-react';
 import { ApiError, api, authLoginUrl } from './api';
 import './facilities.css';
@@ -7,6 +7,7 @@ import type { CurrentUser } from './types';
 import { userCan } from './permissions';
 import { assetCategory, FacilityAssetFilters, matchesAsset } from './FacilityAssetFilters';
 import { FacilityInventory } from './FacilityInventory';
+import { ModalLayer } from './ModalLayer';
 
 export interface FacilityAsset { id: string; name: string; asset_code: string; category?: string; quantity: number; active: boolean; }
 export interface FacilityRequestItem { asset_id: string; asset_name: string; quantity: number; returned_quantity?: number; condition?: 'GOOD' | 'DAMAGED' | 'MISSING'; issue_note?: string; issue_resolved_at?: string | null; }
@@ -37,13 +38,15 @@ export function FacilitiesView({ currentUser, locale, onSessionRestored }: { cur
     {error && <p className="form-error" role="alert">{error}</p>}{notice && <p className="success-message" role="status">{notice}</p>}
     {loading ? <p className="muted">…</p> : <div className="facilities-layout"><section className="facility-request-list" aria-label={manager ? t.allBookings : t.myBookings}><header><h2>{manager ? t.allBookings : t.myBookings}</h2><span>{visibleRequests.length}</span></header>{visibleRequests.length ? visibleRequests.map((request) => <RequestCard key={request.id} request={request} currentUser={currentUser} locale={locale} onSessionRestored={onSessionRestored} onChanged={async (message) => { setNotice(message); await load(); }} onError={setError} />) : <p className="empty-work">{t.empty}</p>}</section><aside className="facility-summary"><h2>{t.assets}</h2><FacilityAssetFilters assets={assets.filter((asset) => asset.active)} locale={locale} search={search} category={category} onSearch={setSearch} onCategory={setCategory} />{assets.filter((asset) => asset.active && matchesAsset(asset, search, category)).map((asset) => <div key={asset.id}><strong>{asset.name}</strong><small>{assetCategory(asset)} · {asset.asset_code} · {asset.quantity} {t.available.toLowerCase()}</small></div>)}{!assets.some((asset) => asset.active) ? <p>{t.noAssets}</p> : !assets.some((asset) => asset.active && matchesAsset(asset, search, category)) && <p>{locale === 'id' ? 'Tidak ada item yang cocok.' : 'No matching items.'}</p>}</aside></div>}
     {showForm && <BookingForm assets={assets} locale={locale} onClose={() => setShowForm(false)} onCreated={async () => { setShowForm(false); setNotice(t.created); await load(); }} onError={setError} />}
-    {showInventory && manager && <Sheet title={t.inventory} onClose={() => setShowInventory(false)}><FacilityInventory assets={assets} locale={locale} onChanged={async () => { setNotice(t.updated); await load(); }} onError={setError} /></Sheet>}
+    {showInventory && manager && <Sheet title={t.inventory} closeLabel={locale === 'id' ? 'Tutup' : 'Close'} onClose={() => setShowInventory(false)}>{() => <FacilityInventory assets={assets} locale={locale} onChanged={async () => { setNotice(t.updated); await load(); }} onError={setError} />}</Sheet>}
   </section>;
 }
 
 function BookingForm({ assets, locale, onClose, onCreated, onError }: { assets: FacilityAsset[]; locale: Locale; onClose: () => void; onCreated: () => Promise<void>; onError: (value: string) => void }) {
   const [search, setSearch] = useState(''); const [category, setCategory] = useState('');
   const t: Copy = copy[locale]; const active = assets.filter((asset) => asset.active); const [purpose, setPurpose] = useState(''); const [location, setLocation] = useState(''); const [startsAt, setStartsAt] = useState(''); const [endsAt, setEndsAt] = useState(''); const [items, setItems] = useState<BookingLine[]>(active[0] ? [{ assetId: active[0].id, quantity: 1 }] : []); const [saving, setSaving] = useState(false); const [formError, setFormError] = useState(''); const maxDate = bookingWindowEnd();
+  const initialSnapshot = useRef(JSON.stringify({ purpose: '', location: '', startsAt: '', endsAt: '', items: active[0] ? [{ assetId: active[0].id, quantity: 1 }] : [] }));
+  const dirty = JSON.stringify({ purpose, location, startsAt, endsAt, items }) !== initialSnapshot.current;
   const submit = async (event: FormEvent) => { event.preventDefault(); setFormError(''); const start = jakartaIso(startsAt); const end = jakartaIso(endsAt); if (!purpose.trim() || !location.trim() || !start || !end || !items.length || items.some((item) => !item.assetId || item.quantity < 1)) { setFormError(t.required); return; }
     if (new Date(start) <= new Date()) { setFormError(t.pastStart); return; }
     if (end <= start) { setFormError(t.endBeforeStart); return; }
@@ -51,7 +54,7 @@ function BookingForm({ assets, locale, onClose, onCreated, onError }: { assets: 
     setSaving(true); try { await api('/facilities/requests', { method: 'POST', body: JSON.stringify({ purpose: purpose.trim(), location: location.trim(), startsAt: start, endsAt: end, items: items.map((item) => ({ assetId: item.assetId, quantity: item.quantity })) }) }); await onCreated(); } catch (caught) { const message = caught instanceof Error ? caught.message : t.error; setFormError(message); onError(message); } finally { setSaving(false); } };
   const matching = active.filter((asset) => matchesAsset(asset, search, category));
   const available = matching.filter((asset) => !items.some((item) => item.assetId === asset.id));
-  return <Sheet title={t.book} onClose={onClose}><form className="facility-form" onSubmit={submit}>
+  return <Sheet title={t.book} closeLabel={locale === 'id' ? 'Tutup' : 'Close'} onClose={onClose} dirty={dirty} discardMessage={locale === 'id' ? 'Buang perubahan peminjaman yang belum disimpan?' : 'Discard the unsaved booking changes?'}>{(requestClose) => <form className="facility-form" onSubmit={submit}>
     <label>{t.purpose}<input aria-label={t.purpose} value={purpose} onChange={(event) => setPurpose(event.target.value)} maxLength={500} required /></label>
     <label>{t.location}<input aria-label={t.location} value={location} onChange={(event) => setLocation(event.target.value)} maxLength={300} required /></label>
     <p className="muted">{locale === 'id' ? 'Semua waktu peminjaman menggunakan waktu Jakarta (WIB, UTC+7).' : 'All booking times are Jakarta time (WIB, UTC+7).'}</p>
@@ -62,8 +65,8 @@ function BookingForm({ assets, locale, onClose, onCreated, onError }: { assets: 
       </select><input aria-label={`${t.quantity} ${index + 1}`} type="number" min="1" max={active.find((asset) => asset.id === item.assetId)?.quantity ?? 1} value={item.quantity} onChange={(event) => setItems((current) => current.map((line, lineIndex) => lineIndex === index ? { ...line, quantity: Number(event.target.value) } : line))} /><button className="icon-button" type="button" aria-label={t.remove} disabled={items.length === 1} onClick={() => setItems((current) => current.filter((_, lineIndex) => lineIndex !== index))}><X /></button></div>)}
       <button type="button" className="secondary-button" disabled={!available.length} onClick={() => setItems((current) => [...current, { assetId: available[0]!.id, quantity: 1 }])}><Plus /> {t.add}</button>
       {!matching.length && active.length > 0 && <p>{locale === 'id' ? 'Tidak ada item yang cocok.' : 'No matching items.'}</p>}{!active.length && <p className="form-error">{t.noAssets}</p>}
-    </fieldset>{formError && <p className="form-error" role="alert">{formError}</p>}<footer className="sheet-actions"><button type="button" className="secondary-button" onClick={onClose}>{t.cancel}</button><button className="primary-button" disabled={saving || !active.length}>{t.submit}</button></footer>
-  </form></Sheet>;
+    </fieldset>{formError && <p className="form-error" role="alert">{formError}</p>}<footer className="sheet-actions"><button type="button" className="secondary-button" onClick={requestClose}>{t.cancel}</button><button className="primary-button" disabled={saving || !active.length}>{t.submit}</button></footer>
+  </form>}</Sheet>;
 }
 
 function RequestCard({ request, currentUser, locale, onChanged, onError, onSessionRestored }: { request: FacilityRequest; currentUser: CurrentUser; locale: Locale; onSessionRestored?: (user: CurrentUser) => void; onChanged: (message: string) => Promise<void>; onError: (value: string) => void }) {
@@ -142,4 +145,8 @@ function ResolveIssuesForm({ request, locale, onClose, onChanged, onError }: { r
   return <div className="facility-inline-form"><label>{t.resolutionNote}<textarea aria-label={t.resolutionNote} value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} required /></label><button className="primary-button" onClick={() => void submit()}>{t.resolve}</button><button className="secondary-button" onClick={onClose}>{t.cancel}</button></div>;
 }
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) { return <div className="sheet-backdrop" onMouseDown={onClose}><section className="sheet facility-sheet" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(event) => event.stopPropagation()}><header className="sheet-header"><h2>{title}</h2><button className="icon-button" onClick={onClose} aria-label="Close"><X /></button></header><div className="sheet-content">{children}</div></section></div>; }
+function Sheet({ title, closeLabel, onClose, dirty = false, discardMessage, children }: { title: string; closeLabel: string; onClose: () => void; dirty?: boolean; discardMessage?: string; children: (requestClose: () => void) => ReactNode }) {
+  return <ModalLayer backdropClassName="sheet-backdrop" surfaceClassName="sheet facility-sheet" ariaLabel={title} onClose={onClose} dirty={dirty} discardMessage={discardMessage}>
+    {(requestClose) => <><header className="sheet-header"><h2>{title}</h2><button className="icon-button" onClick={requestClose} aria-label={closeLabel}><X /></button></header><div className="sheet-content">{children(requestClose)}</div></>}
+  </ModalLayer>;
+}

@@ -4,6 +4,7 @@ import { api } from './api';
 import { displayLocationType, type Locale } from './i18n';
 import type { LocationOption, ReferenceData, WorkListTemplate } from './types';
 import { userCan } from './permissions';
+import { ModalLayer } from './ModalLayer';
 
 const createBlankTemplate = (): WorkListTemplate => ({
   id: '',
@@ -15,6 +16,7 @@ const createBlankTemplate = (): WorkListTemplate => ({
   worker_ids: [],
   items: [{ title: '', instructions: '', recurrence: 'DAILY', required: true }],
 });
+const templateSnapshot = (template: WorkListTemplate) => JSON.stringify(template);
 
 
 function locationPath(location: LocationOption, references: ReferenceData, locale: Locale) {
@@ -43,11 +45,14 @@ export function WorkListTemplateForm({ references, locale, onClose }: { referenc
   const id = locale === 'id';
   const [templates, setTemplates] = useState<WorkListTemplate[]>([]);
   const [draft, setDraft] = useState<WorkListTemplate>(createBlankTemplate);
+  const [savedDraft, setSavedDraft] = useState(() => templateSnapshot(createBlankTemplate()));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [locationBuildingId, setLocationBuildingId] = useState(references.buildings[0]?.id ?? '');
   const [locationBranchId, setLocationBranchId] = useState('');
   const workers = references.users.filter((user) => userCan(user, 'work-list.be-worker'));
+  const dirty = templateSnapshot(draft) !== savedDraft;
+  const discardMessage = id ? 'Buang perubahan templat yang belum disimpan?' : 'Discard the unsaved template changes?';
 
   const locations = useMemo(() => references.locationOptions.map((location) => ({
     ...location,
@@ -109,7 +114,9 @@ export function WorkListTemplateForm({ references, locale, onClose }: { referenc
       };
       if (draft.id) await api(`/work-lists/templates/${draft.id}`, { method: 'PUT', body: JSON.stringify(body) });
       else await api('/work-lists/templates', { method: 'POST', body: JSON.stringify(body) });
-      setDraft(createBlankTemplate());
+      const blank = createBlankTemplate();
+      setDraft(blank);
+      setSavedDraft(templateSnapshot(blank));
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : id ? 'Templat tidak dapat disimpan.' : 'Could not save template.');
@@ -129,13 +136,19 @@ export function WorkListTemplateForm({ references, locale, onClose }: { referenc
     setDraft((current) => ({ ...current, items: current.items.filter((_, itemIndex) => itemIndex !== index) }));
   };
 
+  const chooseDraft = (next: WorkListTemplate) => {
+    if (dirty && !window.confirm(discardMessage)) return;
+    setDraft(next);
+    setSavedDraft(templateSnapshot(next));
+  };
+
   const invalid = !draft.title.trim() || !draft.location_ids.length || !draft.worker_ids.length || !draft.items.length || draft.items.some((item) => !item.title.trim());
 
-  return <div className="sheet-backdrop" onMouseDown={onClose}>
-    <section className="sheet work-list-template-sheet" onMouseDown={(event) => event.stopPropagation()}>
+  return <ModalLayer backdropClassName="sheet-backdrop" surfaceClassName="sheet work-list-template-sheet" labelledBy="work-list-template-title" onClose={onClose} dirty={dirty} discardMessage={discardMessage}>
+    {(requestClose) => <>
       <header className="sheet-header">
-        <div><span>{id ? 'Pengaturan Organisasi' : 'Organization Settings'}</span><h2>{id ? 'Templat Pekerjaan Rutin' : 'Routine Work Templates'}</h2></div>
-        <button className="icon-button" onClick={onClose} aria-label={id ? 'Kembali ke pengaturan organisasi' : 'Back to organization settings'}><X /></button>
+        <div><span>{id ? 'Pengaturan Organisasi' : 'Organization Settings'}</span><h2 id="work-list-template-title">{id ? 'Templat Pekerjaan Rutin' : 'Routine Work Templates'}</h2></div>
+        <button className="icon-button" onClick={requestClose} aria-label={id ? 'Kembali ke pengaturan organisasi' : 'Back to organization settings'}><X /></button>
       </header>
 
       <div className="sheet-content work-list-template-content">
@@ -144,10 +157,10 @@ export function WorkListTemplateForm({ references, locale, onClose }: { referenc
           <aside className="template-sidebar">
             <div className="template-sidebar-heading">
               <div><span>{id ? 'Templat tersimpan' : 'Saved templates'}</span><strong>{templates.length}</strong></div>
-              <button className="secondary-button template-new-button" onClick={() => setDraft(createBlankTemplate())}><Plus /> {id ? 'Baru' : 'New'}</button>
+              <button className="secondary-button template-new-button" onClick={() => chooseDraft(createBlankTemplate())}><Plus /> {id ? 'Baru' : 'New'}</button>
             </div>
             <div className="template-list">
-              {templates.map((template) => <button className={draft.id === template.id ? 'active' : ''} key={template.id} onClick={() => setDraft(template)}>
+              {templates.map((template) => <button className={draft.id === template.id ? 'active' : ''} key={template.id} onClick={() => chooseDraft(template)}>
                 <span className="template-list-icon"><ClipboardList /></span>
                 <span><strong>{template.title}</strong><small>{template.active ? id ? 'Aktif' : 'Active' : id ? 'Nonaktif' : 'Inactive'} · {template.items.length} {id ? 'tugas' : 'tasks'}</small></span>
               </button>)}
@@ -221,8 +234,8 @@ export function WorkListTemplateForm({ references, locale, onClose }: { referenc
 
       <footer className="sheet-actions template-actions">
         <span>{draft.id ? id ? `Mengubah versi ${draft.version}` : `Editing version ${draft.version}` : id ? 'Templat baru' : 'New template'}</span>
-        <div><button className="secondary-button" onClick={onClose}>{id ? 'Kembali' : 'Back'}</button><button className="primary-button" disabled={invalid || saving} onClick={() => void save()}><Save /> {saving ? id ? 'Menyimpan…' : 'Saving…' : id ? 'Simpan templat' : 'Save template'}</button></div>
+        <div><button className="secondary-button" onClick={requestClose}>{id ? 'Kembali' : 'Back'}</button><button className="primary-button" disabled={invalid || saving} onClick={() => void save()}><Save /> {saving ? id ? 'Menyimpan…' : 'Saving…' : id ? 'Simpan templat' : 'Save template'}</button></div>
       </footer>
-    </section>
-  </div>;
+    </>}
+  </ModalLayer>;
 }

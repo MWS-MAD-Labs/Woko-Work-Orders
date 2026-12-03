@@ -3,6 +3,7 @@ import { Building2, ChevronDown, ChevronRight, MapPin, Plus, Save, Trash2, X } f
 import { api } from './api';
 import { displayLocationType, type Locale } from './i18n';
 import type { AdminLocationData } from './types';
+import { ModalLayer } from './ModalLayer';
 
 const emptyData: AdminLocationData = { campuses: [], buildings: [], options: [] };
 const createId = () => crypto.randomUUID();
@@ -187,8 +188,8 @@ export function AdminLocations({ locale, onClose, onChanged }: { locale: Locale;
     return next;
   });
 
-  return <div className="sheet-backdrop" onMouseDown={requestClose}><section className="sheet admin-sheet location-admin-sheet" onMouseDown={(event) => event.stopPropagation()}>
-    <header className="sheet-header"><div><span>{id ? 'Pengaturan Organisasi' : 'Organization Settings'}</span><h2>{id ? 'Lokasi' : 'Locations'}</h2></div><button className="icon-button" onClick={requestClose} aria-label={id ? 'Kembali ke pengaturan organisasi' : 'Back to organization settings'}><X /></button></header>
+  return <ModalLayer backdropClassName="sheet-backdrop" surfaceClassName="sheet admin-sheet location-admin-sheet" labelledBy="admin-locations-title" onClose={requestClose}>
+    {(closeModal) => <><header className="sheet-header"><div><span>{id ? 'Pengaturan Organisasi' : 'Organization Settings'}</span><h2 id="admin-locations-title">{id ? 'Lokasi' : 'Locations'}</h2></div><button className="icon-button" onClick={closeModal} aria-label={id ? 'Kembali ke pengaturan organisasi' : 'Back to organization settings'}><X /></button></header>
     <div className="sheet-content location-admin-content">
       <p className="muted">{id ? 'Lakukan semua penambahan, perubahan, dan penghapusan dalam draf ini, lalu simpan semuanya sekaligus.' : 'Make all additions, edits, and removals in this draft, then save them together.'}</p>
       {dirty && <p className="unsaved-banner">{id ? 'Anda memiliki perubahan yang belum disimpan.' : 'You have unsaved changes.'}</p>}
@@ -234,6 +235,7 @@ export function AdminLocations({ locale, onClose, onChanged }: { locale: Locale;
         </div>)}</div>
       </section>
     </div>
-    <footer className="sheet-actions location-save-actions"><span>{dirty ? id ? 'Perubahan lokasi belum disimpan' : 'Unsaved location changes' : id ? 'Semua perubahan telah disimpan' : 'All changes saved'}</span><div><button className="secondary-button" onClick={requestClose}>{id ? 'Tutup' : 'Close'}</button><button className="primary-button" onClick={() => void saveAll()} disabled={!dirty || saving}><Save /> {saving ? id ? 'Menyimpan...' : 'Saving...' : id ? 'Simpan semua perubahan' : 'Save all changes'}</button></div></footer>
-  </section></div>;
+    <footer className="sheet-actions location-save-actions"><span>{dirty ? id ? 'Perubahan lokasi belum disimpan' : 'Unsaved location changes' : id ? 'Semua perubahan telah disimpan' : 'All changes saved'}</span><div><button className="secondary-button" onClick={closeModal}>{id ? 'Tutup' : 'Close'}</button><button className="primary-button" onClick={() => void saveAll()} disabled={!dirty || saving}><Save /> {saving ? id ? 'Menyimpan...' : 'Saving...' : id ? 'Simpan semua perubahan' : 'Save all changes'}</button></div></footer>
+  </>}
+  </ModalLayer>;
 }
