@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, BriefcaseBusiness, CalendarDays, CheckCircle2, Clock3, Download, FileCheck2, FilterX, ShieldAlert, X } from 'lucide-react';
 import { api } from './api';
 import { storedLocale, type Locale } from './i18n';
+import { ModalLayer } from './ModalLayer';
 
 type WorkType = '' | 'INTERNAL' | 'VENDOR';
 
@@ -154,8 +155,8 @@ export function ReportsView({ locale = storedLocale(), onClose }: { locale?: Loc
   const setFilter = (key: keyof ReportFilters, value: string) => setFilters((current) => ({ ...current, [key]: value }));
   const summary = data?.summary;
 
-  return <div className="sheet-backdrop reports-backdrop"><section className="sheet reports-sheet" aria-modal="true" role="dialog" aria-labelledby="reports-title">
-    <header className="sheet-header"><div><span>{isId ? 'Analitik operasional terfilter' : 'Filtered operational analytics'}</span><h2 id="reports-title">{isId ? 'Laporan' : 'Reports'}</h2></div><button className="icon-button" onClick={onClose} aria-label={isId ? 'Tutup laporan' : 'Close reports'}><X /></button></header>
+  return <ModalLayer backdropClassName="sheet-backdrop reports-backdrop" surfaceClassName="sheet reports-sheet" labelledBy="reports-title" closeOnBackdrop={false} onClose={onClose}>
+    {(requestClose) => <><header className="sheet-header"><div><span>{isId ? 'Analitik operasional terfilter' : 'Filtered operational analytics'}</span><h2 id="reports-title">{isId ? 'Laporan' : 'Reports'}</h2></div><button className="icon-button" onClick={requestClose} aria-label={isId ? 'Tutup laporan' : 'Close reports'}><X /></button></header>
     <div className="sheet-content reports-content">
       <section className="report-filters" aria-label={isId ? 'Filter laporan' : 'Report filters'}>
         <label className="form-field"><span>{isId ? 'Dari tanggal tenggat' : 'From due date'}</span><input type="date" value={filters.from} max={filters.to || undefined} onChange={(event) => setFilter('from', event.target.value)} /></label>
@@ -189,6 +190,6 @@ export function ReportsView({ locale = storedLocale(), onClose }: { locale?: Loc
           <BarChart title={isId ? 'Pekerjaan selesai menurut tahun akademik' : 'Completed work by academic year'} items={data.breakdowns.completedByAcademicYear} locale={locale} empty={isId ? 'Tidak ada pekerjaan selesai yang sesuai dengan filter ini.' : 'No completed work matches these filters.'} />
         </div>
       </>}
-    </div>
-  </section></div>;
+    </div></>}
+  </ModalLayer>;
 }

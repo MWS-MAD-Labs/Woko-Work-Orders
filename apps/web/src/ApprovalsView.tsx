@@ -6,6 +6,7 @@ import { api } from './api';
 import { ProposalDecisionForm, WorkflowActionForm } from './WorkOrderForms';
 import type { Locale } from './i18n';
 import type { ApprovalQueue, CompletionReviewItem, CurrentUser, ProposalApprovalItem, WorkOrder } from './types';
+import { ModalLayer } from './ModalLayer';
 
 interface CompletionDecision {
   order: WorkOrder;
@@ -85,8 +86,8 @@ export function ApprovalsView({ currentUser, locale, onClose, onOpenOrder }: { c
     if (order) onOpenOrder(order);
   };
 
-  return <div className="sheet-backdrop"><section className="sheet approvals-sheet">
-    <header className="sheet-header"><div><span>{copy.queue}</span><h2>{copy.approvals}</h2></div><button className="icon-button" onClick={onClose} aria-label={copy.close}><X /></button></header>
+  return <ModalLayer backdropClassName="sheet-backdrop" surfaceClassName="sheet approvals-sheet" labelledBy="approvals-title" closeOnBackdrop={false} onClose={onClose}>
+    {(requestClose) => <><header className="sheet-header"><div><span>{copy.queue}</span><h2 id="approvals-title">{copy.approvals}</h2></div><button className="icon-button" onClick={requestClose} aria-label={copy.close}><X /></button></header>
     <div className="sheet-content approvals-content">
       <p className="muted">{copy.intro}</p>
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -134,5 +135,6 @@ export function ApprovalsView({ currentUser, locale, onClose, onOpenOrder }: { c
     </div>
     {proposalDecision && <ProposalDecisionForm order={proposalDecision} locale={locale} onClose={() => setProposalDecision(null)} onChanged={async () => { setProposalDecision(null); await load(); }} />}
     {completionDecision && <WorkflowActionForm order={completionDecision.order} currentUser={currentUser} locale={locale} initialAction={completionDecision.action} onClose={() => setCompletionDecision(null)} onChanged={async () => { setCompletionDecision(null); await load(); }} />}
-  </section></div>;
+  </>}
+  </ModalLayer>;
 }

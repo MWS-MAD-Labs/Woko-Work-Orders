@@ -5,6 +5,7 @@ import { api } from './api';
 import type { Locale } from './i18n';
 import { bundleLabels, groupLabels, permissionLabels } from './permission-labels';
 import type { AdminUser } from './types';
+import { ModalLayer } from './ModalLayer';
 
 function PermissionChecks({ selected, locale, onChange, readOnly = false }: { selected: readonly Permission[]; locale: Locale; onChange: (permissions: Permission[]) => void; readOnly?: boolean }) {
   const id = locale === 'id';
@@ -56,8 +57,8 @@ export function AdminUsers({ locale, managedByCentral = false, onClose, onChange
     } catch (caught) { setError(caught instanceof Error ? caught.message : id ? 'Undangan tidak dapat dikirim ulang.' : 'Invitation could not be resent.'); }
     finally { setSaving(false); }
   };
-  return <div className="sheet-backdrop" onMouseDown={onClose}><section className="sheet admin-sheet" onMouseDown={(event) => event.stopPropagation()}>
-    <header className="sheet-header"><div><span>{id ? 'Pengaturan Organisasi' : 'Organization Settings'}</span><h2>{id ? 'Akses Pengguna' : 'User Access'}</h2></div><button className="icon-button" onClick={onClose} aria-label={id ? 'Kembali ke pengaturan organisasi' : 'Back to organization settings'}><X /></button></header>
+  return <ModalLayer backdropClassName="sheet-backdrop" surfaceClassName="sheet admin-sheet" labelledBy="admin-users-title" onClose={onClose}>
+    {(requestClose) => <><header className="sheet-header"><div><span>{id ? 'Pengaturan Organisasi' : 'Organization Settings'}</span><h2 id="admin-users-title">{id ? 'Akses Pengguna' : 'User Access'}</h2></div><button className="icon-button" onClick={requestClose} aria-label={id ? 'Kembali ke pengaturan organisasi' : 'Back to organization settings'}><X /></button></header>
     <div className="sheet-content admin-users-content">
       {managedByCentral && <p className="form-success" role="status"><ShieldCheck /> {id ? 'Siapa yang boleh memakai Woko dan apa yang boleh dilakukan diatur di Central. Daftar ini hanya untuk dilihat.' : 'Who may use Woko and what they may do is set in Central. This list is for viewing only.'}</p>}
       {!managedByCentral && <form className="admin-create-user" onSubmit={create}>
@@ -74,6 +75,6 @@ export function AdminUsers({ locale, managedByCentral = false, onClose, onChange
         <PermissionChecks selected={user.permissions} locale={locale} readOnly={managedByCentral} onChange={(selected) => void update(user, user.active, selected)} />
         <div className="admin-user-footer"><small>{user.last_login_at ? `${id ? 'Login terakhir' : 'Last login'} ${new Date(user.last_login_at).toLocaleString(id ? 'id-ID' : undefined)}` : id ? 'Belum pernah login' : 'Never signed in'}</small>{!managedByCentral && !user.last_login_at && <button type="button" className="secondary-button invitation-button" disabled={saving || !user.active} onClick={() => void resendInvitation(user)}><Mail /> {id ? 'Kirim ulang undangan' : 'Resend invitation'}</button>}</div>
       </article>)}</div>
-    </div>
-  </section></div>;
+    </div></>}
+  </ModalLayer>;
 }

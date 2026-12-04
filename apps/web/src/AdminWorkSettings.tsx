@@ -3,6 +3,7 @@ import { Plus, Save, Trash2, X } from 'lucide-react';
 import { api } from './api';
 import type { Locale } from './i18n';
 import type { AdminWorkOption } from './types';
+import { ModalLayer } from './ModalLayer';
 
 const fixedTypes = new Set(['WORK_TYPE', 'EXECUTION_WINDOW']);
 const createId = () => crypto.randomUUID();
@@ -64,8 +65,8 @@ export function AdminWorkSettings({ locale, onClose, onChanged }: { locale: Loca
     { type: 'EXECUTION_WINDOW', title: 'Execution windows', description: 'Rename or disable scheduling restrictions used by new work orders.' },
   ];
 
-  return <div className="sheet-backdrop" onMouseDown={requestClose}><section className="sheet admin-sheet" onMouseDown={(event) => event.stopPropagation()}>
-    <header className="sheet-header"><div><span>{id ? 'Pengaturan Organisasi' : 'Organization Settings'}</span><h2>{id ? 'Konfigurasi Pekerjaan' : 'Work Configuration'}</h2></div><button className="icon-button" onClick={requestClose} aria-label={id ? 'Kembali ke pengaturan organisasi' : 'Back to organization settings'}><X /></button></header>
+  return <ModalLayer backdropClassName="sheet-backdrop" surfaceClassName="sheet admin-sheet" labelledBy="admin-work-settings-title" onClose={requestClose}>
+    {(closeModal) => <><header className="sheet-header"><div><span>{id ? 'Pengaturan Organisasi' : 'Organization Settings'}</span><h2 id="admin-work-settings-title">{id ? 'Konfigurasi Pekerjaan' : 'Work Configuration'}</h2></div><button className="icon-button" onClick={closeModal} aria-label={id ? 'Kembali ke pengaturan organisasi' : 'Back to organization settings'}><X /></button></header>
     <div className="sheet-content settings-panel">
     <header><div><h3>{id ? 'Konfigurasi pekerjaan' : 'Work configuration'}</h3><p>{id ? 'Atur pilihan yang tersedia saat membuat pekerjaan baru.' : 'Control the options available when creating new work orders.'}</p></div></header>
     {error && <p className="form-error" role="alert">{error}</p>}
@@ -75,6 +76,7 @@ export function AdminWorkSettings({ locale, onClose, onChanged }: { locale: Loca
       <div className="work-option-list">{options.filter((option) => option.option_type === group.type).map((option) => <div className="work-option-row" key={option.id}><input value={option.code} disabled={fixedTypes.has(group.type)} onChange={(event) => update(option.id, { code: event.target.value.toUpperCase() })} /><input value={option.label} onChange={(event) => update(option.id, { label: event.target.value })} /><input aria-label={id ? 'Urutan' : 'Sort order'} type="number" value={option.sort_order} onChange={(event) => update(option.id, { sort_order: Number(event.target.value) })} /><label><input type="checkbox" checked={option.active} onChange={(event) => update(option.id, { active: event.target.checked })} /> {id ? 'Aktif' : 'Active'}</label>{group.type === 'CATEGORY' ? <button className="icon-button remove-location-button" onClick={() => removeCategory(option.id)} aria-label={id ? `Hapus ${option.label}` : `Remove ${option.label}`}><Trash2 /></button> : <span />}</div>)}</div>
     </section>)}
     </div>
-    <footer className="sheet-actions settings-save-row"><span>{dirty ? id ? 'Konfigurasi pekerjaan belum disimpan' : 'Unsaved work configuration' : id ? 'Semua perubahan telah disimpan' : 'All changes saved'}</span><div><button className="secondary-button" onClick={requestClose}>{id ? 'Kembali' : 'Back'}</button><button className="primary-button" onClick={() => void saveAll()} disabled={!dirty || saving}><Save /> {saving ? id ? 'Menyimpan...' : 'Saving...' : id ? 'Simpan konfigurasi pekerjaan' : 'Save work configuration'}</button></div></footer>
-  </section></div>;
+    <footer className="sheet-actions settings-save-row"><span>{dirty ? id ? 'Konfigurasi pekerjaan belum disimpan' : 'Unsaved work configuration' : id ? 'Semua perubahan telah disimpan' : 'All changes saved'}</span><div><button className="secondary-button" onClick={closeModal}>{id ? 'Kembali' : 'Back'}</button><button className="primary-button" onClick={() => void saveAll()} disabled={!dirty || saving}><Save /> {saving ? id ? 'Menyimpan...' : 'Saving...' : id ? 'Simpan konfigurasi pekerjaan' : 'Save work configuration'}</button></div></footer>
+  </>}
+  </ModalLayer>;
 }
