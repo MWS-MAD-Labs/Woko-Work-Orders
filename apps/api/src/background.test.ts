@@ -7,7 +7,7 @@ const { sqlMock } = vi.hoisted(() => ({
 vi.mock('./database/client.js', () => ({ sql: sqlMock }));
 vi.mock('./config.js', async (importOriginal) => {
   const original = await importOriginal<typeof import('./config.js')>();
-  return { ...original, config: { ...original.config, APP_TIME_ZONE: 'Asia/Jakarta' } };
+  return { ...original, config: { ...original.config, APP_TIME_ZONE: 'Asia/Jakarta', APP_BASE_URL: 'https://woko.millenniaws.sch.id' } };
 });
 
 afterEach(() => {
@@ -59,10 +59,10 @@ describe('notification reminder scheduling', () => {
   });
 
   it('deep-links Routine Work reminders to the Routine Work view', () => {
-    expect(notificationTargetUrl('FACILITIES_BOOKING_REQUESTED', null)).toBe('/?view=facilities');
-    expect(notificationTargetUrl('FACILITIES_BOOKING_APPROVED', null)).toBe('/?view=facilities');
-    expect(notificationTargetUrl('WORK_LIST_DAILY_REMINDER', null)).toBe('/?view=work-lists');
-    expect(notificationTargetUrl('ASSIGNMENT', '99999999-9999-4999-8999-999999999999')).toBe('/?workOrder=99999999-9999-4999-8999-999999999999');
+    expect(notificationTargetUrl('FACILITIES_BOOKING_REQUESTED', null)).toBe('https://woko.millenniaws.sch.id/?view=facilities');
+    expect(notificationTargetUrl('FACILITIES_BOOKING_APPROVED', null)).toBe('https://woko.millenniaws.sch.id/?view=facilities');
+    expect(notificationTargetUrl('WORK_LIST_DAILY_REMINDER', null)).toBe('https://woko.millenniaws.sch.id/?view=work-lists');
+    expect(notificationTargetUrl('ASSIGNMENT', '99999999-9999-4999-8999-999999999999')).toBe('https://woko.millenniaws.sch.id/?workOrder=99999999-9999-4999-8999-999999999999');
     expect(notificationTargetUrl('WORK_LIST_MISSED_DIGEST', null)).toBeUndefined();
   });
 
